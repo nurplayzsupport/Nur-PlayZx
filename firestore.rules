@@ -1,0 +1,494 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core Security Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidSlug(slug) {
+      return slug is string && slug.size() >= 2 && slug.size() <= 120 && slug.matches('^[a-z0-9\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'nurplayz.support@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isValidBoundedStringArray(data, key, maxItems) {
+      return !(key in data) || (
+        data[key] is list &&
+        data[key].size() <= maxItems &&
+        (data[key].size() == 0 || (data[key][0] is string && data[key][0].size() <= 80))
+      );
+    }
+
+    // Validation Blueprints
+    function isValidUserPublicProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'username', 'isPremium', 'profileTheme', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'username', 'gamerId', 'bio', 'photoURL', 'favoriteGames', 'isPremium', 'profileTheme', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+        isValidOptionalString(data, 'gamerId', 40) &&
+        isValidOptionalString(data, 'bio', 300) &&
+        isValidOptionalString(data, 'photoURL', 500) &&
+        isValidBoundedStringArray(data, 'favoriteGames', 10) &&
+        data.isPremium is bool &&
+        data.profileTheme in ['obsidian', 'electric', 'violet', 'emerald'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().hasOnly(['email', 'phone', 'shippingAddress', 'blockedUsers', 'updatedAt']) &&
+        isValidOptionalString(data, 'email', 160) &&
+        isValidOptionalString(data, 'phone', 30) &&
+        isValidOptionalString(data, 'shippingAddress', 400) &&
+        isValidBoundedStringArray(data, 'blockedUsers', 50) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGameHub(data) {
+      return data.keys().hasAll(['slug', 'name', 'genre', 'description', 'featured', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'name', 'tagline', 'genre', 'description', 'bannerUrl', 'officialDownloadUrl', 'publisherNote', 'featured', 'createdAt', 'updatedAt']) &&
+        isValidSlug(data.slug) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        isValidOptionalString(data, 'tagline', 160) &&
+        data.genre is string && data.genre.size() >= 2 && data.genre.size() <= 60 &&
+        data.description is string && data.description.size() >= 10 && data.description.size() <= 2000 &&
+        isValidOptionalString(data, 'bannerUrl', 500) &&
+        isValidOptionalString(data, 'officialDownloadUrl', 500) &&
+        isValidOptionalString(data, 'publisherNote', 300) &&
+        data.featured is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll(['slug', 'title', 'content', 'category', 'authorName', 'published', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['slug', 'title', 'excerpt', 'content', 'category', 'gameSlug', 'tags', 'featuredImage', 'authorName', 'readingTimeMinutes', 'published', 'isSample', 'createdAt', 'updatedAt']) &&
+        isValidSlug(data.slug) &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 160 &&
+        isValidOptionalString(data, 'excerpt', 400) &&
+        data.content is string && data.content.size() >= 20 && data.content.size() <= 40000 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        isValidOptionalString(data, 'gameSlug', 64) &&
+        isValidBoundedStringArray(data, 'tags', 10) &&
+        isValidOptionalString(data, 'featuredImage', 500) &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 80 &&
+        (!('readingTimeMinutes' in data) || (data.readingTimeMinutes is number && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 60)) &&
+        data.published is bool &&
+        (!('isSample' in data) || data.isSample is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTournament(data) {
+      return data.keys().hasAll(['gameSlug', 'title', 'format', 'entryFeeInr', 'maxParticipants', 'startDate', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['gameSlug', 'title', 'description', 'bannerUrl', 'format', 'entryFeeInr', 'prizePool', 'maxParticipants', 'registeredCount', 'startDate', 'status', 'rules', 'announcement', 'isSample', 'createdAt', 'updatedAt']) &&
+        isValidSlug(data.gameSlug) &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 120 &&
+        isValidOptionalString(data, 'description', 2000) &&
+        isValidOptionalString(data, 'bannerUrl', 500) &&
+        data.format in ['Solo', 'Duo', 'Squad'] &&
+        data.entryFeeInr is number && data.entryFeeInr >= 0 && data.entryFeeInr <= 100000 &&
+        isValidOptionalString(data, 'prizePool', 80) &&
+        data.maxParticipants is number && data.maxParticipants >= 2 && data.maxParticipants <= 10000 &&
+        (!('registeredCount' in data) || (data.registeredCount is number && data.registeredCount >= 0 && data.registeredCount <= 10000)) &&
+        data.startDate is string && data.startDate.size() >= 4 && data.startDate.size() <= 64 &&
+        data.status in ['upcoming', 'live', 'completed', 'cancelled'] &&
+        isValidOptionalString(data, 'rules', 4000) &&
+        isValidOptionalString(data, 'announcement', 500) &&
+        (!('isSample' in data) || data.isSample is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTournamentRegistration(data) {
+      return data.keys().hasAll(['tournamentId', 'gameSlug', 'userId', 'playerName', 'gamerId', 'format', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['tournamentId', 'gameSlug', 'userId', 'playerName', 'gamerId', 'teamName', 'format', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.tournamentId) &&
+        isValidSlug(data.gameSlug) &&
+        isValidId(data.userId) &&
+        data.playerName is string && data.playerName.size() >= 2 && data.playerName.size() <= 60 &&
+        data.gamerId is string && data.gamerId.size() >= 2 && data.gamerId.size() <= 40 &&
+        isValidOptionalString(data, 'teamName', 60) &&
+        data.format in ['Solo', 'Duo', 'Squad'] &&
+        data.status in ['pending', 'approved', 'rejected'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.keys().hasAll(['authorId', 'authorName', 'gameSlug', 'content', 'likesCount', 'commentsCount', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['authorId', 'authorName', 'authorAvatar', 'gameSlug', 'content', 'imageUrl', 'likesCount', 'commentsCount', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        isValidOptionalString(data, 'authorAvatar', 500) &&
+        data.gameSlug is string && data.gameSlug.size() >= 2 && data.gameSlug.size() <= 64 &&
+        data.content is string && data.content.size() >= 2 && data.content.size() <= 1500 &&
+        isValidOptionalString(data, 'imageUrl', 500) &&
+        data.likesCount is number && data.likesCount >= 0 && data.likesCount <= 1000000 &&
+        data.commentsCount is number && data.commentsCount >= 0 && data.commentsCount <= 1000000 &&
+        data.status in ['active', 'hidden'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPostComment(data, postId) {
+      return data.keys().hasAll(['postId', 'authorId', 'authorName', 'content', 'createdAt']) &&
+        data.keys().hasOnly(['postId', 'authorId', 'authorName', 'content', 'createdAt']) &&
+        data.postId == postId &&
+        isValidId(data.authorId) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 60 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'details', 'status', 'createdAt']) &&
+        isValidId(data.reporterId) &&
+        data.targetType in ['post', 'comment', 'user'] &&
+        isValidId(data.targetId) &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 120 &&
+        isValidOptionalString(data, 'details', 500) &&
+        data.status in ['open', 'resolved', 'dismissed'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidStoreProduct(data) {
+      return data.keys().hasAll(['name', 'category', 'priceInr', 'stock', 'active', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'category', 'description', 'priceInr', 'stock', 'imageUrl', 'active', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+        isValidOptionalString(data, 'description', 1500) &&
+        data.priceInr is number && data.priceInr >= 1 && data.priceInr <= 500000 &&
+        data.stock is number && data.stock >= 0 && data.stock <= 100000 &&
+        isValidOptionalString(data, 'imageUrl', 500) &&
+        data.active is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll(['userId', 'customerName', 'itemsCount', 'totalInr', 'status', 'paymentMode', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'customerName', 'itemsCount', 'totalInr', 'status', 'paymentMode', 'createdAt', 'updatedAt']) &&
+        isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 80 &&
+        data.itemsCount is number && data.itemsCount >= 1 && data.itemsCount <= 100 &&
+        data.totalInr is number && data.totalInr >= 1 && data.totalInr <= 1000000 &&
+        data.status in ['demo_pending', 'confirmed', 'shipped', 'delivered', 'cancelled'] &&
+        data.paymentMode in ['demo', 'razorpay'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDonation(data) {
+      return data.keys().hasAll(['supporterName', 'amountInr', 'isAnonymous', 'verified', 'createdAt']) &&
+        data.keys().hasOnly(['supporterName', 'amountInr', 'message', 'isAnonymous', 'verified', 'createdAt']) &&
+        data.supporterName is string && data.supporterName.size() >= 1 && data.supporterName.size() <= 80 &&
+        data.amountInr is number && data.amountInr >= 1 && data.amountInr <= 1000000 &&
+        isValidOptionalString(data, 'message', 300) &&
+        data.isAnonymous is bool &&
+        data.verified is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'subject', 'message', 'createdAt']) &&
+        data.keys().hasOnly(['name', 'email', 'subject', 'message', 'createdAt']) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 2000 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll(['updatedAt']) &&
+        data.keys().size() <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLiveStream(data) {
+      return data.keys().hasAll(['platform', 'title', 'streamUrl', 'status', 'featured', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['platform', 'title', 'description', 'streamUrl', 'embedUrl', 'thumbnailUrl', 'status', 'scheduledAt', 'announcement', 'featured', 'gameLabel', 'createdAt', 'updatedAt']) &&
+        data.platform in ['youtube', 'facebook', 'kick', 'instagram'] &&
+        data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+        isValidOptionalString(data, 'description', 1200) &&
+        data.streamUrl is string && data.streamUrl.size() >= 8 && data.streamUrl.size() <= 500 &&
+        isValidOptionalString(data, 'embedUrl', 500) &&
+        isValidOptionalString(data, 'thumbnailUrl', 500) &&
+        data.status in ['live', 'upcoming', 'offline', 'ended'] &&
+        isValidOptionalString(data, 'scheduledAt', 64) &&
+        isValidOptionalString(data, 'announcement', 400) &&
+        data.featured is bool &&
+        isValidOptionalString(data, 'gameLabel', 80) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Startup connection probe
+    match /test/connection {
+      allow get: if true;
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(uid) && isAdmin();
+    }
+
+    // Public gamer profiles (PII-free)
+    match /users/{uid} {
+      allow get: if isValidId(uid);
+      allow list: if true;
+      allow create: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isOwner(uid) &&
+        isValidUserPublicProfile(incoming(), uid) &&
+        incoming().isPremium == false &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(uid) &&
+        isValidUserPublicProfile(incoming(), uid) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            isOwner(uid) &&
+            incoming().isPremium == existing().isPremium &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['username', 'gamerId', 'bio', 'photoURL', 'favoriteGames', 'profileTheme', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(uid) && isAdmin();
+
+      // Strictly isolated PII subcollection
+      match /private/info {
+        allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+        allow create, update: if isVerifiedUser() &&
+          isValidId(uid) &&
+          (isOwner(uid) || isAdmin()) &&
+          isValidUserPrivateInfo(incoming()) &&
+          incoming().updatedAt == request.time;
+        allow delete: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      }
+    }
+
+    // Game Hubs (Public read for SEO & AdSense, Admin write)
+    match /games/{gameId} {
+      allow get: if isValidId(gameId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(gameId) && isValidGameHub(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(gameId) && isValidGameHub(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(gameId);
+    }
+
+    // Original News & Guides (Public read for published articles, Admin write)
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(articleId) && isValidArticle(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(articleId) && isValidArticle(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(articleId);
+    }
+
+    // Tournaments (Public read, Admin write)
+    match /tournaments/{tournamentId} {
+      allow get: if isValidId(tournamentId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(tournamentId) && isValidTournament(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(tournamentId) && isValidTournament(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(tournamentId);
+    }
+
+    // Tournament Registrations (Owner create/read own, Admin moderate)
+    match /tournamentRegistrations/{regId} {
+      allow get: if isSignedIn() && isValidId(regId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(regId) &&
+        isValidTournamentRegistration(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(regId) &&
+        isValidTournamentRegistration(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().tournamentId == existing().tournamentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        isAdmin();
+      allow delete: if isVerifiedUser() && isValidId(regId) && (existing().userId == request.auth.uid || isAdmin());
+    }
+
+    // Community Posts
+    match /communityPosts/{postId} {
+      allow get: if isValidId(postId) && (existing().status == 'active' || (isSignedIn() && existing().authorId == request.auth.uid) || isAdmin());
+      allow list: if resource.data.status == 'active' || isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidCommunityPost(incoming()) &&
+        incoming().authorId == request.auth.uid &&
+        incoming().likesCount == 0 &&
+        incoming().commentsCount == 0 &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidCommunityPost(incoming()) &&
+        incoming().authorId == existing().authorId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().authorId == request.auth.uid &&
+            existing().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['content', 'imageUrl', 'updatedAt'])
+          ) || (
+            existing().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'updatedAt']) &&
+            (incoming().likesCount == existing().likesCount + 1 || incoming().likesCount == existing().likesCount - 1)
+          ) || (
+            existing().status == 'active' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['commentsCount', 'updatedAt']) &&
+            incoming().commentsCount == existing().commentsCount + 1
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get: if isValidId(postId) && isValidId(commentId);
+        allow list: if isValidId(postId);
+        allow create: if isVerifiedUser() &&
+          isValidId(postId) &&
+          isValidId(commentId) &&
+          isValidPostComment(incoming(), postId) &&
+          incoming().authorId == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          exists(/databases/$(database)/documents/communityPosts/$(postId));
+        allow delete: if isVerifiedUser() && isValidId(postId) && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // Moderation Reports
+    match /reports/{reportId} {
+      allow get: if isAdmin() && isValidId(reportId);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().status == 'open' &&
+        incoming().createdAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(reportId) &&
+        isValidReport(incoming()) &&
+        incoming().reporterId == existing().reporterId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    // Store Products (Public active catalog, Admin write)
+    match /storeProducts/{productId} {
+      allow get: if isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if resource.data.active == true || isAdmin();
+      allow create: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(productId) && isValidStoreProduct(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(productId);
+    }
+
+    // Store Orders (Owner creates demo_pending only; Owner reads own; Admin manages)
+    match /orders/{orderId} {
+      allow get: if isSignedIn() && isValidId(orderId) && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().paymentMode == 'demo' &&
+        incoming().status == 'demo_pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Verified Donations (Public read verified only, strictly Admin write)
+    match /donations/{donationId} {
+      allow get: if isValidId(donationId) && (existing().verified == true || isAdmin());
+      allow list: if resource.data.verified == true || isAdmin();
+      allow create: if isAdmin() && isValidId(donationId) && isValidDonation(incoming()) && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidId(donationId) && isValidDonation(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(donationId);
+    }
+
+    // Public Site Config (Social links, AdSense config, Legal pages, SEO)
+    match /siteConfig/{docId} {
+      allow get: if docId in ['public', 'adsense', 'legal', 'social', 'premium'];
+      allow list: if false;
+      allow create, update: if isAdmin() && docId in ['public', 'adsense', 'legal', 'social', 'premium'] && isValidSiteConfig(incoming()) && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Contact Us Submissions (Strict admin read only)
+    match /contactMessages/{msgId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(msgId) && isValidContactMessage(incoming()) && incoming().createdAt == request.time;
+      allow delete: if isAdmin() && isValidId(msgId);
+    }
+
+    // Multi-Platform Live Streams (Public read, strictly Admin write)
+    match /liveStreams/{streamId} {
+      allow get: if isValidId(streamId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(streamId) && isValidLiveStream(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(streamId) && isValidLiveStream(incoming()) && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(streamId);
+    }
+  }
+}

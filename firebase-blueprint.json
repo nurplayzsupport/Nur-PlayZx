@@ -1,0 +1,332 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator grant document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": { "type": "string", "enum": ["owner", "admin", "moderator"] },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "grantedAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Public gamer profile without PII.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "gamerId": { "type": "string", "maxLength": 40 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "favoriteGames": { "type": "array" },
+        "isPremium": { "type": "boolean" },
+        "profileTheme": { "type": "string", "enum": ["obsidian", "electric", "violet", "emerald"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "isPremium", "profileTheme", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated user PII readable and writable strictly by owner or admin.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "shippingAddress": { "type": "string", "maxLength": 400 },
+        "blockedUsers": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "GameHub": {
+      "title": "GameHub",
+      "description": "Dedicated game hub metadata manageable from the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "tagline": { "type": "string", "maxLength": 160 },
+        "genre": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "officialDownloadUrl": { "type": "string", "maxLength": 500 },
+        "publisherNote": { "type": "string", "maxLength": 300 },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "name", "genre", "description", "featured", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Original gaming news, guides, reviews, and esports articles.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "excerpt": { "type": "string", "maxLength": 400 },
+        "content": { "type": "string", "maxLength": 40000 },
+        "category": { "type": "string", "maxLength": 60 },
+        "gameSlug": { "type": "string", "maxLength": 64 },
+        "tags": { "type": "array" },
+        "featuredImage": { "type": "string", "maxLength": 500 },
+        "authorName": { "type": "string", "maxLength": 80 },
+        "readingTimeMinutes": { "type": "number" },
+        "published": { "type": "boolean" },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "content", "category", "authorName", "published", "createdAt", "updatedAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Game-specific esports tournament record.",
+      "type": "object",
+      "properties": {
+        "gameSlug": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "title": { "type": "string", "minLength": 4, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "bannerUrl": { "type": "string", "maxLength": 500 },
+        "format": { "type": "string", "enum": ["Solo", "Duo", "Squad"] },
+        "entryFeeInr": { "type": "number" },
+        "prizePool": { "type": "string", "maxLength": 80 },
+        "maxParticipants": { "type": "number" },
+        "registeredCount": { "type": "number" },
+        "startDate": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed", "cancelled"] },
+        "rules": { "type": "string", "maxLength": 4000 },
+        "announcement": { "type": "string", "maxLength": 500 },
+        "isSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameSlug", "title", "format", "entryFeeInr", "maxParticipants", "startDate", "status", "createdAt", "updatedAt"]
+    },
+    "TournamentRegistration": {
+      "title": "TournamentRegistration",
+      "description": "Player or squad registration for a tournament.",
+      "type": "object",
+      "properties": {
+        "tournamentId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "gameSlug": { "type": "string", "maxLength": 64, "pattern": "^[a-z0-9\\-]+$" },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "playerName": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "gamerId": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "teamName": { "type": "string", "maxLength": 60 },
+        "format": { "type": "string", "enum": ["Solo", "Duo", "Squad"] },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["tournamentId", "gameSlug", "userId", "playerName", "gamerId", "format", "status", "createdAt", "updatedAt"]
+    },
+    "CommunityPost": {
+      "title": "CommunityPost",
+      "description": "User-submitted community discussion post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "authorAvatar": { "type": "string", "maxLength": 500 },
+        "gameSlug": { "type": "string", "maxLength": 64 },
+        "content": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorId", "authorName", "gameSlug", "content", "likesCount", "commentsCount", "status", "createdAt", "updatedAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on a community post.",
+      "type": "object",
+      "properties": {
+        "postId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "content": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["postId", "authorId", "authorName", "content", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "User-submitted report for content moderation.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "targetType": { "type": "string", "enum": ["post", "comment", "user"] },
+        "targetId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "details": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "StoreProduct": {
+      "title": "StoreProduct",
+      "description": "Approved gaming gear or merchandise catalog item in INR.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 60 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "priceInr": { "type": "number" },
+        "stock": { "type": "number" },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "priceInr", "stock", "active", "createdAt", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "User order record supporting safe demo checkout or verified Razorpay.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "itemsCount": { "type": "number" },
+        "totalInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["demo_pending", "confirmed", "shipped", "delivered", "cancelled"] },
+        "paymentMode": { "type": "string", "enum": ["demo", "razorpay"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "customerName", "itemsCount", "totalInr", "status", "paymentMode", "createdAt", "updatedAt"]
+    },
+    "DonationRecord": {
+      "title": "DonationRecord",
+      "description": "Verified supporter donation displayed on the Supporter Wall.",
+      "type": "object",
+      "properties": {
+        "supporterName": { "type": "string", "maxLength": 80 },
+        "amountInr": { "type": "number" },
+        "message": { "type": "string", "maxLength": 300 },
+        "isAnonymous": { "type": "boolean" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["supporterName", "amountInr", "isAnonymous", "verified", "createdAt"]
+    },
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Admin-managed public configuration (social URLs, AdSense toggles, legal pages, SEO settings).",
+      "type": "object",
+      "properties": {
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Contact Us inquiry readable strictly by admins.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "minLength": 5, "maxLength": 160 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "subject", "message", "createdAt"]
+    },
+    "LiveStream": {
+      "title": "LiveStream",
+      "description": "Admin-managed live stream, scheduled broadcast, or recent stream record.",
+      "type": "object",
+      "properties": {
+        "platform": { "type": "string", "enum": ["youtube", "facebook", "kick", "instagram"] },
+        "title": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "streamUrl": { "type": "string", "maxLength": 500 },
+        "embedUrl": { "type": "string", "maxLength": 500 },
+        "thumbnailUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["live", "upcoming", "offline", "ended"] },
+        "scheduledAt": { "type": "string", "maxLength": 64 },
+        "announcement": { "type": "string", "maxLength": 400 },
+        "featured": { "type": "boolean" },
+        "gameLabel": { "type": "string", "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["platform", "title", "streamUrl", "status", "featured", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted admin role grants keyed by user UID."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Public gamer profiles (no PII)."
+    },
+    "/users/{uid}/private/info": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated user PII (email, phone, shipping address, blocked users)."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameHub" },
+      "description": "Independent game hub definitions."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Original gaming news, guides, reviews, and updates."
+    },
+    "/tournaments/{tournamentId}": {
+      "schema": { "$ref": "#/entities/Tournament" },
+      "description": "Game-specific esports tournaments."
+    },
+    "/tournamentRegistrations/{regId}": {
+      "schema": { "$ref": "#/entities/TournamentRegistration" },
+      "description": "Tournament participant registrations."
+    },
+    "/communityPosts/{postId}": {
+      "schema": { "$ref": "#/entities/CommunityPost" },
+      "description": "Community posts and discussions."
+    },
+    "/communityPosts/{postId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/PostComment" },
+      "description": "Comments under community posts."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ModerationReport" },
+      "description": "Moderation reports submitted by verified users."
+    },
+    "/storeProducts/{productId}": {
+      "schema": { "$ref": "#/entities/StoreProduct" },
+      "description": "Approved gaming store products priced in INR."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/StoreOrder" },
+      "description": "User store orders."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/DonationRecord" },
+      "description": "Verified supporter donations."
+    },
+    "/siteConfig/{docId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Publicly readable site configuration managed by admins."
+    },
+    "/contactMessages/{msgId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Contact form submissions readable strictly by admins."
+    },
+    "/liveStreams/{streamId}": {
+      "schema": { "$ref": "#/entities/LiveStream" },
+      "description": "Admin-managed multi-platform live streams, schedules, and recent broadcasts."
+    }
+  }
+}

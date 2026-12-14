@@ -1,0 +1,6 @@
+{
+  "name": "Nur PlayZ",
+  "description": "Nur PlayZ — Your Gaming Universe. Your Community. Independent gaming community hub for Free Fire India, Free Fire MAX, Gangstar Mirage City, tournaments, original guides, videos, store, and multilingual Gemini gaming assistant.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
